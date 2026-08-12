@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { Plus, Trash2, Printer, Landmark, Info, MessageCircle } from "lucide-react";
+import { Plus, Trash2, Printer, Landmark, Info, MessageCircle, Mail } from "lucide-react";
+import { supabase } from "../lib/supabaseClient";
 
 import type { InvoiceItem, ClientProject, SavedInvoice } from "../types";
 
@@ -49,6 +50,12 @@ export function InvoiceGenerator({ clients, prefilledClient, prefilledInvoice, o
   const [interestRate, setInterestRate] = useState(0);
   const [currentInstallment, setCurrentInstallment] = useState(1);
   const [exchangeRate, setExchangeRate] = useState(1300);
+
+  // Email modal states
+  const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
+  const [recipientEmail, setRecipientEmail] = useState("");
+  const [emailSendStatus, setEmailSendStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
+  const [emailErrorMessage, setEmailErrorMessage] = useState("");
 
   // Sync if prefilledClient changes
   useEffect(() => {
@@ -258,6 +265,102 @@ export function InvoiceGenerator({ clients, prefilledClient, prefilledInvoice, o
       totalDueToday,
     });
   };
+
+  const handleSendEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!recipientEmail.trim()) return;
+
+    setEmailSendStatus("loading");
+    setEmailErrorMessage("");
+
+    try {
+      const sessionData = await supabase.auth.getSession();
+      const token = sessionData.data.session?.access_token;
+      
+      if (!token) {
+        throw new Error("No se encontró una sesión activa de Supabase. Iniciá sesión e intentá de nuevo.");
+      }
+
+      const res = await fetch("/api/send-invoice", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          toEmail: recipientEmail.trim(),
+          invoice: {
+            invoiceNumber,
+            clientName,
+            projectName,
+            demoUrl,
+            prodUrl,
+            date: invoiceDate,
+            items,
+            includeAbono,
+            abonoPrice,
+            abonoItems,
+            isFinanced,
+            installments,
+            interestRate,
+            currentInstallment,
+            exchangeRate,
+            totalDueToday,
+          },
+          profile
+        })
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.error || "Error al enviar correo.");
+      }
+
+      setEmailSendStatus("success");
+      
+      onSaveInvoice({
+        invoiceNumber,
+        clientName,
+        projectName,
+        demoUrl,
+        prodUrl,
+        date: invoiceDate,
+        items,
+        includeAbono,
+        abonoPrice,
+        abonoItems,
+        isFinanced,
+        installments,
+        interestRate,
+        currentInstallment,
+        exchangeRate,
+        totalDueToday,
+      });
+
+      const parts = invoiceNumber.split("-");
+      if (parts.length === 3) {
+        const currentNum = Number(parts[2]);
+        localStorage.setItem("mankerz_last_invoice_num", String(currentNum));
+        
+        const nextNum = currentNum + 1;
+        const year = new Date().getFullYear();
+        setInvoiceNumber(`MN-${year}-${String(nextNum).padStart(3, "0")}`);
+      }
+
+      setTimeout(() => {
+        setIsEmailModalOpen(false);
+        setEmailSendStatus("idle");
+        setRecipientEmail("");
+      }, 2000);
+
+    } catch (err: any) {
+      console.error(err);
+      setEmailSendStatus("error");
+      setEmailErrorMessage(err.message || "Ocurrió un error inesperado al enviar la factura.");
+    }
+  };
+
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 w-full max-w-6xl">
@@ -561,8 +664,8 @@ export function InvoiceGenerator({ clients, prefilledClient, prefilledInvoice, o
           )}
         </div>
 
-        {/* Action Buttons (Print & WhatsApp) */}
-        <div className="grid grid-cols-2 gap-3.5">
+        {/* Action Buttons (Print & WhatsApp & Email) */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <button
             type="button"
             onClick={handlePrint}
@@ -577,7 +680,15 @@ export function InvoiceGenerator({ clients, prefilledClient, prefilledInvoice, o
             className="h-12 bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-xl flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-md shadow-emerald-500/10 text-xs"
           >
             <MessageCircle className="h-4.5 w-4.5" />
-            Enviar a WhatsApp
+            WhatsApp
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsEmailModalOpen(true)}
+            className="h-12 bg-slate-900 hover:bg-slate-800 text-emerald-400 border border-slate-800 font-bold rounded-xl flex items-center justify-center gap-2 cursor-pointer transition-colors text-xs"
+          >
+            <Mail className="h-4 w-4" />
+            Enviar Email
           </button>
         </div>
       </div>
@@ -766,6 +877,83 @@ export function InvoiceGenerator({ clients, prefilledClient, prefilledInvoice, o
             )}
           </div>
         </div>
+
+        {isEmailModalOpen && (
+          <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 w-full max-w-md shadow-2xl relative space-y-5">
+              <div className="flex justify-between items-center border-b border-slate-800 pb-3">
+                <h3 className="text-base font-black text-white flex items-center gap-2">
+                  <Mail className="h-4.5 w-4.5 text-emerald-450" /> Enviar Factura por Email
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsEmailModalOpen(false);
+                    setEmailSendStatus("idle");
+                  }}
+                  className="text-slate-450 hover:text-slate-200 text-xs font-bold cursor-pointer"
+                >
+                  Cerrar
+                </button>
+              </div>
+
+              <form onSubmit={handleSendEmail} className="space-y-4">
+                <div className="space-y-1.5">
+                  <label className="text-xs text-slate-400 font-bold uppercase tracking-wider block">
+                    Email del Cliente
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    placeholder="cliente@correo.com"
+                    value={recipientEmail}
+                    onChange={(e) => setRecipientEmail(e.target.value)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-200 focus:ring-1 focus:ring-emerald-500 focus:outline-none"
+                    disabled={emailSendStatus === "loading"}
+                  />
+                </div>
+
+                {emailSendStatus === "loading" && (
+                  <div className="bg-slate-950/50 border border-slate-850 rounded-xl p-3 flex items-center gap-3 text-xs text-slate-450">
+                    <div className="animate-spin w-4 h-4 border-2 border-emerald-500 border-t-transparent rounded-full"></div>
+                    <span>Enviando correo con Resend...</span>
+                  </div>
+                )}
+
+                {emailSendStatus === "success" && (
+                  <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-3 text-xs text-emerald-400 font-bold">
+                    ¡Factura enviada con éxito! Se guardó en el historial.
+                  </div>
+                )}
+
+                {emailSendStatus === "error" && (
+                  <div className="bg-rose-500/10 border border-rose-500/20 rounded-xl p-3 text-xs text-rose-400">
+                    <strong className="font-bold block">Error al enviar:</strong>
+                    {emailErrorMessage}
+                  </div>
+                )}
+
+                <div className="flex gap-3 justify-end pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsEmailModalOpen(false)}
+                    className="px-4 py-2 rounded-xl bg-slate-950 hover:bg-slate-950/70 border border-slate-850 text-xs font-bold text-slate-400 cursor-pointer"
+                    disabled={emailSendStatus === "loading"}
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow-md cursor-pointer"
+                    disabled={emailSendStatus === "loading" || emailSendStatus === "success"}
+                  >
+                    {emailSendStatus === "loading" ? "Enviando..." : "Enviar Ahora"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
 
       </div>
     </div>
