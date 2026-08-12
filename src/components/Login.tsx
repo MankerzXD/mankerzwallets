@@ -82,17 +82,17 @@ export function Login({ onLoginSuccess }: LoginProps) {
       <div className="absolute top-1/4 left-1/4 w-72 h-72 bg-emerald-500/10 rounded-full filter blur-[80px] animate-pulse"></div>
       <div className="absolute bottom-1/4 right-1/4 w-80 h-80 bg-teal-500/10 rounded-full filter blur-[90px] animate-pulse delay-700"></div>
 
-      <div className="w-full max-w-md bg-slate-900/60 border border-slate-800/80 backdrop-blur-xl rounded-3xl p-8 shadow-2xl relative z-10 space-y-8">
-        <div className="text-center space-y-3">
-          <div className="inline-flex p-3.5 rounded-2xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shadow-lg shadow-emerald-500/5">
-            <Wallet className="h-6 w-6" />
+      <div className="w-full max-w-md bg-slate-900/40 border border-slate-800/50 backdrop-blur-xl rounded-3xl p-8 shadow-2xl relative z-10 space-y-6">
+        <div className="text-center space-y-2">
+          <div className="inline-flex p-3 rounded-2xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+            <Wallet className="h-5 w-5" />
           </div>
           <div className="space-y-1">
-            <h1 className="text-2xl font-black text-white tracking-tight">MankerzWallet SaaS</h1>
+            <h1 className="text-xl font-bold text-white tracking-tight">MankerzWallet</h1>
             <p className="text-xs text-slate-400">
               {isSignUp
-                ? "Crea una cuenta para tu negocio y comienza a cobrar con elegancia."
-                : "Ingresa tus credenciales para administrar tus clientes y facturación."}
+                ? "Crea una cuenta para tu negocio."
+                : "Ingresá tus credenciales para acceder."}
             </p>
           </div>
         </div>
@@ -207,7 +207,7 @@ export function Login({ onLoginSuccess }: LoginProps) {
           </p>
           <div className="text-center">
             <span className="text-[10px] text-slate-600 font-mono">
-              MankerzWallet SaaS Platform v1.0
+              MankerzWallet
             </span>
           </div>
         </div>
