@@ -9,7 +9,7 @@ import { Login } from "./components/Login";
 import { ProfileConfig } from "./components/ProfileConfig";
 import { SuperAdmin } from "./components/SuperAdmin";
 import { supabase } from "./lib/supabaseClient";
-import { Wallet, Users, FileText, ArrowUpRight, Clock, LogOut, ShieldCheck } from "lucide-react";
+import { Wallet, Users, FileText, ArrowUpRight, Clock, LogOut, ShieldCheck, Lock } from "lucide-react";
 
 // Mapping helpers between database format and React state types
 const mapClientFromDb = (dbClient: any): ClientProject => ({
@@ -64,6 +64,12 @@ function App() {
   const [impersonatedUserId, setImpersonatedUserId] = useState<string | null>(null);
   const [impersonatedCompanyName, setImpersonatedCompanyName] = useState<string>("");
 
+  // Password Recovery states
+  const [isRecoveringPassword, setIsRecoveringPassword] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [loadingRecovery, setLoadingRecovery] = useState(false);
+  const [recoveryMessage, setRecoveryMessage] = useState<{ text: string; type: "error" | "success" } | null>(null);
+
   // 1. Manage Supabase Session
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -73,9 +79,13 @@ function App() {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       setSession(session);
       setLoadingSession(false);
+      
+      if (event === "PASSWORD_RECOVERY") {
+        setIsRecoveringPassword(true);
+      }
     });
 
     return () => subscription.unsubscribe();
@@ -339,9 +349,82 @@ function App() {
     setActiveTab("invoice");
   };
 
+  const handleUpdatePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newPassword.trim()) return;
+    setLoadingRecovery(true);
+    setRecoveryMessage(null);
+
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword.trim() });
+      if (error) throw error;
+      setRecoveryMessage({ text: "¡Contraseña actualizada con éxito! Redirigiendo...", type: "success" });
+      setTimeout(() => {
+        setIsRecoveringPassword(false);
+        setNewPassword("");
+        setRecoveryMessage(null);
+      }, 2000);
+    } catch (err: any) {
+      console.error(err);
+      setRecoveryMessage({ text: err.message || "Error al actualizar la contraseña.", type: "error" });
+    } finally {
+      setLoadingRecovery(false);
+    }
+  };
+
   const handleLogout = async () => {
     await supabase.auth.signOut();
   };
+
+  if (isRecoveringPassword) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-center font-sans p-4 relative overflow-hidden">
+        <div className="absolute top-1/4 left-1/4 w-72 h-72 bg-emerald-500/10 rounded-full filter blur-[80px] animate-pulse"></div>
+        <div className="absolute bottom-1/4 right-1/4 w-80 h-80 bg-teal-500/10 rounded-full filter blur-[90px] animate-pulse delay-700"></div>
+
+        <div className="w-full max-w-md bg-slate-900/40 border border-slate-800/50 backdrop-blur-xl rounded-3xl p-8 shadow-2xl relative z-10 space-y-6">
+          <div className="text-center space-y-2">
+            <div className="inline-flex p-3 rounded-2xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              <Lock className="h-5 w-5" />
+            </div>
+            <div className="space-y-1">
+              <h1 className="text-xl font-bold text-white tracking-tight">Restablecer Contraseña</h1>
+              <p className="text-xs text-slate-450">Ingresá tu nueva contraseña para actualizar las credenciales de acceso.</p>
+            </div>
+          </div>
+
+          <form onSubmit={handleUpdatePassword} className="space-y-4">
+            <div className="space-y-1.5">
+              <label className="text-xs text-slate-400 font-bold uppercase tracking-wider block">Nueva Contraseña</label>
+              <input
+                type="password"
+                required
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Ingresá al menos 6 caracteres"
+                className="w-full bg-slate-950/80 border border-slate-850 rounded-2xl px-4 py-2.5 text-sm text-slate-200 focus:ring-1 focus:ring-emerald-500 focus:outline-none font-mono"
+                disabled={loadingRecovery}
+              />
+            </div>
+
+            {recoveryMessage && (
+              <div className={`border rounded-2xl p-3 flex items-start gap-2.5 text-xs ${recoveryMessage.type === "error" ? "bg-rose-500/10 border-rose-500/20 text-rose-400" : "bg-emerald-500/10 border-emerald-500/20 text-emerald-400"}`}>
+                <div>{recoveryMessage.text}</div>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={loadingRecovery}
+              className="w-full bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-bold h-12 rounded-2xl transition-all shadow-lg shadow-emerald-500/10 cursor-pointer text-sm flex items-center justify-center gap-2"
+            >
+              {loadingRecovery ? "Actualizando..." : "Actualizar Contraseña"}
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
 
   if (loadingSession) {
     return (
