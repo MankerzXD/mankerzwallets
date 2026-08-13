@@ -217,7 +217,7 @@ export function ProfileConfig({ userId, onProfileUpdated }: ProfileConfigProps) 
             type="text"
             value={companyName}
             onChange={(e) => setCompanyName(e.target.value)}
-            placeholder="Ej. Manuel Sanchez Freelance"
+            placeholder="Ej. Mi Empresa o Agencia"
             className="w-full bg-slate-950/80 border border-slate-800 rounded-2xl px-4 py-2.5 text-sm text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500"
           />
         </div>
@@ -230,7 +230,7 @@ export function ProfileConfig({ userId, onProfileUpdated }: ProfileConfigProps) 
             type="text"
             value={taxId}
             onChange={(e) => setTaxId(e.target.value)}
-            placeholder="Ej. 20-41559092-0"
+            placeholder="Ej. 20-12345678-9"
             className="w-full bg-slate-950/80 border border-slate-800 rounded-2xl px-4 py-2.5 text-sm text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500"
           />
         </div>
@@ -313,7 +313,7 @@ export function ProfileConfig({ userId, onProfileUpdated }: ProfileConfigProps) 
                 required
                 value={newAccTitle}
                 onChange={(e) => setNewAccTitle(e.target.value)}
-                placeholder="Ej. Cuenta en Pesos (ARS)"
+                placeholder="Ej. Cuenta de Cobro ARS"
                 className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none"
               />
             </div>
@@ -325,7 +325,7 @@ export function ProfileConfig({ userId, onProfileUpdated }: ProfileConfigProps) 
                 required
                 value={newAccBanco}
                 onChange={(e) => setNewAccBanco(e.target.value)}
-                placeholder="Ej. Brubank, Galicia"
+                placeholder="Ej. Banco Galicia, Santander"
                 className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none"
               />
             </div>
@@ -339,7 +339,7 @@ export function ProfileConfig({ userId, onProfileUpdated }: ProfileConfigProps) 
                 required
                 value={newAccAlias}
                 onChange={(e) => setNewAccAlias(e.target.value)}
-                placeholder="Ej. mankerz.alias"
+                placeholder="Ej. mi.alias.cobro"
                 className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none"
               />
             </div>
@@ -351,7 +351,7 @@ export function ProfileConfig({ userId, onProfileUpdated }: ProfileConfigProps) 
                 required
                 value={newAccCbu}
                 onChange={(e) => setNewAccCbu(e.target.value)}
-                placeholder="Ej. 0000012345678912345678"
+                placeholder="Ej. 0000003100000000000000"
                 className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none"
               />
             </div>
@@ -363,7 +363,7 @@ export function ProfileConfig({ userId, onProfileUpdated }: ProfileConfigProps) 
                 required
                 value={newAccTitular}
                 onChange={(e) => setNewAccTitular(e.target.value)}
-                placeholder="Ej. Manuel Sanchez"
+                placeholder="Ej. Juan Pérez"
                 className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none"
               />
             </div>
@@ -377,7 +377,7 @@ export function ProfileConfig({ userId, onProfileUpdated }: ProfileConfigProps) 
                 required
                 value={newAccCuit}
                 onChange={(e) => setNewAccCuit(e.target.value)}
-                placeholder="Ej. 20-41559092-0"
+                placeholder="Ej. 20-12345678-9"
                 className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none"
               />
             </div>

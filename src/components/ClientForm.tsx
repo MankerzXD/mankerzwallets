@@ -55,7 +55,7 @@ export function ClientForm({ onAddClient }: ClientFormProps) {
             required
             value={clientName}
             onChange={(e) => setClientName(e.target.value)}
-            placeholder="Ej: Sergio, Juan"
+            placeholder="Ej. Juan Pérez"
             className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-200 focus:ring-1 focus:ring-emerald-500"
           />
         </div>
@@ -68,7 +68,7 @@ export function ClientForm({ onAddClient }: ClientFormProps) {
             required
             value={projectName}
             onChange={(e) => setProjectName(e.target.value)}
-            placeholder="Ej: MiNave, E-Commerce"
+            placeholder="Ej. Sitio Web Corporativo"
             className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-200 focus:ring-1 focus:ring-emerald-500"
           />
         </div>
@@ -80,7 +80,7 @@ export function ClientForm({ onAddClient }: ClientFormProps) {
             type="url"
             value={demoUrl}
             onChange={(e) => setDemoUrl(e.target.value)}
-            placeholder="Ej: https://staging.minave.com.ar"
+            placeholder="Ej. https://staging.ejemplo.com"
             className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-200 focus:ring-1 focus:ring-emerald-500"
           />
         </div>
@@ -92,7 +92,7 @@ export function ClientForm({ onAddClient }: ClientFormProps) {
             type="url"
             value={prodUrl}
             onChange={(e) => setProdUrl(e.target.value)}
-            placeholder="Ej: https://minave.com.ar"
+            placeholder="Ej. https://ejemplo.com"
             className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-200 focus:ring-1 focus:ring-emerald-500"
           />
         </div>

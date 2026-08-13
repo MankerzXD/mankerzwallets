@@ -44,7 +44,7 @@ export function InvoiceGenerator({ clients, prefilledClient, prefilledInvoice, o
 
   const [includeAbono, setIncludeAbono] = useState(true);
   const [abonoPrice, setAbonoPrice] = useState(prefilledClient ? prefilledClient.abonoPrice : 65);
-  const [abonoItems, setAbonoItems] = useState<string[]>(["MankerzCare", "Hosting y Dominio", "Integración IA Gemini"]);
+  const [abonoItems, setAbonoItems] = useState<string[]>(["Soporte Mensual", "Hosting y Dominio", "Mantenimiento Técnico"]);
   const [isFinanced, setIsFinanced] = useState(false);
   const [installments, setInstallments] = useState(3);
   const [interestRate, setInterestRate] = useState(0);
@@ -644,7 +644,7 @@ export function InvoiceGenerator({ clients, prefilledClient, prefilledInvoice, o
                         type="text"
                         value={item}
                         onChange={(e) => handleAbonoItemChange(index, e.target.value)}
-                        placeholder={index === 0 ? "Ej: MankerzCare" : "Ej: Hosting Hostinger"}
+                        placeholder={index === 0 ? "Ej: Soporte Mensual" : "Ej: Hosting y Servidor"}
                         className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:ring-1 focus:ring-emerald-500"
                       />
                       {index > 0 && (
