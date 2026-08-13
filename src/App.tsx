@@ -7,8 +7,9 @@ import { WalletCards } from "./components/WalletCards";
 import { InvoiceHistory } from "./components/InvoiceHistory";
 import { Login } from "./components/Login";
 import { ProfileConfig } from "./components/ProfileConfig";
+import { SuperAdmin } from "./components/SuperAdmin";
 import { supabase } from "./lib/supabaseClient";
-import { Wallet, Users, FileText, ArrowUpRight, Clock, LogOut } from "lucide-react";
+import { Wallet, Users, FileText, ArrowUpRight, Clock, LogOut, ShieldCheck } from "lucide-react";
 
 // Mapping helpers between database format and React state types
 const mapClientFromDb = (dbClient: any): ClientProject => ({
@@ -53,10 +54,15 @@ function App() {
   const [profile, setProfile] = useState<any>(null);
   const [clients, setClients] = useState<ClientProject[]>([]);
   const [savedInvoices, setSavedInvoices] = useState<SavedInvoice[]>([]);
-  const [activeTab, setActiveTab] = useState<"clients" | "invoice" | "wallet" | "history">("clients");
+  const [activeTab, setActiveTab] = useState<"clients" | "invoice" | "wallet" | "history" | "admin">("clients");
 
   const [prefilledClient, setPrefilledClient] = useState<ClientProject | null>(null);
   const [prefilledInvoice, setPrefilledInvoice] = useState<SavedInvoice | null>(null);
+
+  // Admin & Impersonation states
+  const [sessionProfile, setSessionProfile] = useState<any>(null);
+  const [impersonatedUserId, setImpersonatedUserId] = useState<string | null>(null);
+  const [impersonatedCompanyName, setImpersonatedCompanyName] = useState<string>("");
 
   // 1. Manage Supabase Session
   useEffect(() => {
@@ -75,65 +81,94 @@ function App() {
     return () => subscription.unsubscribe();
   }, []);
 
-  // 2. Fetch User Data (Profile, Clients, Invoices) when Session exists
+  // 2. Fetch Session Profile on Login
   useEffect(() => {
     if (!session) {
+      setSessionProfile(null);
       setProfile(null);
       setClients([]);
       setSavedInvoices([]);
+      setImpersonatedUserId(null);
+      setImpersonatedCompanyName("");
       return;
     }
 
-    async function fetchUserData() {
-      setLoadingData(true);
+    async function fetchSessionProfile() {
       try {
-        const userId = session.user.id;
-
-        // Fetch user profile
         const { data: profileData } = await supabase
           .from("profiles")
           .select("*")
-          .eq("id", userId)
+          .eq("id", session.user.id)
+          .single();
+
+        if (profileData) {
+          setSessionProfile(profileData);
+          setProfile(profileData);
+        }
+      } catch (err) {
+        console.error("Error al cargar perfil de sesión:", err);
+      }
+    }
+
+    fetchSessionProfile();
+  }, [session]);
+
+  // 3. Fetch Data (Clients, Invoices & Workspace Profile) for active user/impersonated user
+  useEffect(() => {
+    if (!session) return;
+
+    async function fetchWorkspaceData() {
+      setLoadingData(true);
+      try {
+        const targetUserId = impersonatedUserId || session.user.id;
+
+        // 1. Fetch workspace profile
+        const { data: profileData } = await supabase
+          .from("profiles")
+          .select("*")
+          .eq("id", targetUserId)
           .single();
 
         if (profileData) {
           setProfile(profileData);
         }
 
-        // Fetch clients
+        // 2. Fetch clients
         const { data: clientsData, error: clientsError } = await supabase
           .from("clients")
           .select("*")
-          .eq("user_id", userId)
+          .eq("user_id", targetUserId)
           .order("created_at", { ascending: false });
 
         if (clientsError) throw clientsError;
         setClients((clientsData || []).map(mapClientFromDb));
 
-        // Fetch invoices
+        // 3. Fetch invoices
         const { data: invoicesData, error: invoicesError } = await supabase
           .from("invoices")
           .select("*")
-          .eq("user_id", userId)
+          .eq("user_id", targetUserId)
           .order("created_at", { ascending: false });
 
         if (invoicesError) throw invoicesError;
         setSavedInvoices((invoicesData || []).map(mapInvoiceFromDb));
       } catch (err) {
-        console.error("Error al cargar datos desde Supabase:", err);
+        console.error("Error al cargar datos del workspace:", err);
       } finally {
         setLoadingData(false);
       }
     }
 
-    fetchUserData();
-  }, [session]);
+    fetchWorkspaceData();
+  }, [session, impersonatedUserId]);
 
   const handleAddClient = async (newClient: ClientProject) => {
     if (!session) return;
 
+    const targetUserId = impersonatedUserId || session.user.id;
+
     const dbClient = {
-      user_id: session.user.id,
+      user_id: targetUserId,
       client_name: newClient.clientName,
       project_name: newClient.projectName,
       demo_url: newClient.demoUrl || "",
@@ -212,8 +247,10 @@ function App() {
       (inv) => inv.invoiceNumber === invoiceData.invoiceNumber
     );
 
+    const targetUserId = impersonatedUserId || session.user.id;
+
     const dbPayload = {
-      user_id: session.user.id,
+      user_id: targetUserId,
       client_id: clientId || null,
       invoice_number: invoiceData.invoiceNumber,
       total: invoiceData.totalDueToday,
@@ -321,6 +358,21 @@ function App() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans antialiased">
+      {impersonatedUserId && (
+        <div className="bg-amber-500 text-slate-950 font-bold px-4 py-2 text-center text-xs flex items-center justify-center gap-2 no-print">
+          <span>⚠️ Estás viendo el panel en modo espejo de: <strong>{impersonatedCompanyName}</strong> (ID: {impersonatedUserId})</span>
+          <button
+            onClick={() => {
+              setImpersonatedUserId(null);
+              setImpersonatedCompanyName("");
+              setActiveTab("admin");
+            }}
+            className="ml-3 px-2 py-1 bg-slate-900 text-white rounded-md text-[10px] uppercase tracking-wide hover:bg-slate-800 transition-colors cursor-pointer"
+          >
+            Salir Modo Espejo
+          </button>
+        </div>
+      )}
       {/* Custom Global Styles for Printing */}
       <style>{`
         @media print {
@@ -395,6 +447,18 @@ function App() {
             >
               <Clock className="h-4 w-4" /> Historial
             </button>
+            {sessionProfile?.is_admin && (
+              <button
+                onClick={() => setActiveTab("admin")}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  activeTab === "admin"
+                    ? "bg-slate-900 text-white border border-slate-800"
+                    : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <ShieldCheck className="h-4 w-4" /> Admin
+              </button>
+            )}
           </nav>
 
           <div className="flex items-center gap-3">
@@ -507,6 +571,21 @@ function App() {
                   profile={profile}
                 />
               </div>
+            )}
+
+            {activeTab === "admin" && sessionProfile?.is_admin && (
+              <SuperAdmin
+                onImpersonate={(userId, companyName) => {
+                  setImpersonatedUserId(userId);
+                  setImpersonatedCompanyName(companyName);
+                  setActiveTab("clients");
+                }}
+                impersonatedUserId={impersonatedUserId}
+                onStopImpersonating={() => {
+                  setImpersonatedUserId(null);
+                  setImpersonatedCompanyName("");
+                }}
+              />
             )}
           </>
         )}
