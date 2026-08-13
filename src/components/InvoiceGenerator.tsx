@@ -51,6 +51,10 @@ export function InvoiceGenerator({ clients, prefilledClient, prefilledInvoice, o
   const [currentInstallment, setCurrentInstallment] = useState(1);
   const [exchangeRate, setExchangeRate] = useState(1300);
 
+  // Discount states
+  const [devDiscount, setDevDiscount] = useState(0);
+  const [abonoDiscount, setAbonoDiscount] = useState(0);
+
   // Email modal states
   const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
   const [recipientEmail, setRecipientEmail] = useState("");
@@ -65,6 +69,8 @@ export function InvoiceGenerator({ clients, prefilledClient, prefilledInvoice, o
       setDemoUrl(prefilledClient.demoUrl || "");
       setProdUrl(prefilledClient.prodUrl || "");
       setAbonoPrice(prefilledClient.abonoPrice);
+      setDevDiscount(0);
+      setAbonoDiscount(0);
       setItems([
         {
           id: "1",
@@ -93,6 +99,8 @@ export function InvoiceGenerator({ clients, prefilledClient, prefilledInvoice, o
       setInterestRate(prefilledInvoice.interestRate);
       setCurrentInstallment(prefilledInvoice.currentInstallment);
       setExchangeRate(prefilledInvoice.exchangeRate);
+      setDevDiscount(prefilledInvoice.devDiscount || 0);
+      setAbonoDiscount(prefilledInvoice.abonoDiscount || 0);
     }
   }, [prefilledInvoice]);
 
@@ -104,6 +112,8 @@ export function InvoiceGenerator({ clients, prefilledClient, prefilledInvoice, o
       setDemoUrl(selected.demoUrl || "");
       setProdUrl(selected.prodUrl || "");
       setAbonoPrice(selected.abonoPrice);
+      setDevDiscount(0);
+      setAbonoDiscount(0);
       setItems([
         {
           id: "1",
@@ -150,12 +160,19 @@ export function InvoiceGenerator({ clients, prefilledClient, prefilledInvoice, o
 
   const subtotal = items.reduce((acc, curr) => acc + Number(curr.price || 0), 0);
   
+  const devDiscountAmount = subtotal * (Number(devDiscount || 0) / 100);
+  const discountedSubtotal = subtotal - devDiscountAmount;
+
   const interestMultiplier = 1 + Number(interestRate || 0) / 100;
-  const financedTotal = subtotal * interestMultiplier;
+  const financedTotal = discountedSubtotal * interestMultiplier;
   const installmentValue = installments > 0 ? financedTotal / installments : 0;
   
-  const developmentDueToday = isFinanced ? installmentValue : subtotal;
-  const abonoDueToday = includeAbono ? Number(abonoPrice || 0) : 0;
+  const developmentDueToday = isFinanced ? installmentValue : discountedSubtotal;
+  
+  const rawAbono = includeAbono ? Number(abonoPrice || 0) : 0;
+  const abonoDiscountAmount = rawAbono * (Number(abonoDiscount || 0) / 100);
+  const abonoDueToday = rawAbono - abonoDiscountAmount;
+
   const totalDueToday = developmentDueToday + abonoDueToday;
 
   const handleInstallmentsChange = (count: number) => {
@@ -187,6 +204,8 @@ export function InvoiceGenerator({ clients, prefilledClient, prefilledInvoice, o
       currentInstallment,
       exchangeRate,
       totalDueToday,
+      devDiscount,
+      abonoDiscount,
     });
 
     window.print();
@@ -204,12 +223,11 @@ export function InvoiceGenerator({ clients, prefilledClient, prefilledInvoice, o
 
   const handleWhatsAppShare = () => {
     let conceptsText = "";
-    const developmentPrice = isFinanced ? installmentValue : subtotal;
-    if (developmentPrice > 0) {
-      conceptsText += `• Trabajos de Desarrollo: $${developmentPrice.toLocaleString("es-AR")} USD\n`;
+    if (developmentDueToday > 0) {
+      conceptsText += `• Trabajos de Desarrollo: $${developmentDueToday.toLocaleString("es-AR")} USD${devDiscount > 0 ? ` (Incluye ${devDiscount}% desc.)` : ""}\n`;
     }
-    if (includeAbono) {
-      conceptsText += `• Abono de Mantenimiento: $${abonoPrice.toLocaleString("es-AR")} USD\n`;
+    if (includeAbono && abonoDueToday > 0) {
+      conceptsText += `• Abono de Mantenimiento: $${abonoDueToday.toLocaleString("es-AR")} USD${abonoDiscount > 0 ? ` (Incluye ${abonoDiscount}% desc.)` : ""}\n`;
     }
 
     let totalText = `$${totalDueToday.toLocaleString("es-AR")} USD`;
@@ -263,6 +281,8 @@ export function InvoiceGenerator({ clients, prefilledClient, prefilledInvoice, o
       currentInstallment,
       exchangeRate,
       totalDueToday,
+      devDiscount,
+      abonoDiscount,
     });
   };
 
@@ -306,6 +326,8 @@ export function InvoiceGenerator({ clients, prefilledClient, prefilledInvoice, o
             currentInstallment,
             exchangeRate,
             totalDueToday,
+            devDiscount,
+            abonoDiscount,
           },
           profile
         })
@@ -336,6 +358,8 @@ export function InvoiceGenerator({ clients, prefilledClient, prefilledInvoice, o
         currentInstallment,
         exchangeRate,
         totalDueToday,
+        devDiscount,
+        abonoDiscount,
       });
 
       const parts = invoiceNumber.split("-");
@@ -498,6 +522,19 @@ export function InvoiceGenerator({ clients, prefilledClient, prefilledInvoice, o
               </div>
             ))}
           </div>
+
+          <div className="grid grid-cols-2 gap-4 items-center bg-slate-950/40 p-3 rounded-2xl border border-slate-850/60 mt-3">
+            <span className="text-xs text-slate-300 font-bold uppercase tracking-wider">Descuento Desarrollo (%)</span>
+            <input 
+              type="number"
+              min="0"
+              max="100"
+              value={devDiscount}
+              onChange={(e) => setDevDiscount(Math.max(0, Math.min(100, Number(e.target.value))))}
+              placeholder="0"
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-200 focus:ring-1 focus:ring-emerald-500 text-right font-mono"
+            />
+          </div>
         </div>
 
         {/* Financing Configuration */}
@@ -614,14 +651,28 @@ export function InvoiceGenerator({ clients, prefilledClient, prefilledInvoice, o
 
           {includeAbono && (
             <div className="space-y-4">
-              <div className="space-y-1.5">
-                <label className="text-xs text-slate-400 font-bold uppercase tracking-wider">Costo Abono Mensual (USD)</label>
-                <input 
-                  type="number"
-                  value={abonoPrice}
-                  onChange={(e) => setAbonoPrice(Number(e.target.value))}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-sm text-slate-200 focus:ring-1 focus:ring-emerald-500"
-                />
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-xs text-slate-400 font-bold uppercase tracking-wider">Costo Abono (USD)</label>
+                  <input 
+                    type="number"
+                    value={abonoPrice}
+                    onChange={(e) => setAbonoPrice(Number(e.target.value))}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:ring-1 focus:ring-emerald-500 font-mono"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs text-slate-400 font-bold uppercase tracking-wider">Descuento (%)</label>
+                  <input 
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={abonoDiscount}
+                    onChange={(e) => setAbonoDiscount(Math.max(0, Math.min(100, Number(e.target.value))))}
+                    placeholder="0"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:ring-1 focus:ring-emerald-500 text-right font-mono"
+                  />
+                </div>
               </div>
 
               {/* Abono sub-items list */}
@@ -769,17 +820,37 @@ export function InvoiceGenerator({ clients, prefilledClient, prefilledInvoice, o
                     </tr>
                   ))}
                   
+                  {devDiscount > 0 && (
+                    <tr className="bg-rose-500/5 text-rose-700 font-medium">
+                      <td className="p-4 font-semibold text-rose-800">
+                        Descuento Desarrollo (-{devDiscount}%)
+                      </td>
+                      <td className="p-4 text-right font-mono font-semibold text-rose-800">
+                        -USD ${devDiscountAmount.toLocaleString("es-AR")}.00
+                      </td>
+                    </tr>
+                  )}
+                  
                   {includeAbono && (
                     <tr className="bg-slate-50/50">
                       <td className="p-4 font-semibold text-slate-900">
-                        Abono Mensual Recurrente <br/>
+                        Abono Mensual Recurrente {abonoDiscount > 0 && <span className="text-[10px] text-red-500 font-bold ml-2">(-{abonoDiscount}% desc.)</span>} <br/>
                         <ul className="list-disc list-inside text-[9px] font-normal text-slate-500 mt-1 space-y-0.5">
                           {abonoItems.map((item, index) => (
                             <li key={index}>{item || "(Vacío)"}</li>
                           ))}
                         </ul>
                       </td>
-                      <td className="p-4 text-right font-mono font-semibold">${abonoPrice.toLocaleString("es-AR")}.00</td>
+                      <td className="p-4 text-right font-mono font-semibold text-slate-900">
+                        {abonoDiscount > 0 ? (
+                          <span>
+                            <span className="line-through text-slate-400 mr-2">${abonoPrice.toLocaleString("es-AR")}.00</span>
+                            ${abonoDueToday.toLocaleString("es-AR")}.00
+                          </span>
+                        ) : (
+                          `$${abonoPrice.toLocaleString("es-AR")}.00`
+                        )}
+                      </td>
                     </tr>
                   )}
                 </tbody>
@@ -797,10 +868,19 @@ export function InvoiceGenerator({ clients, prefilledClient, prefilledInvoice, o
                 !isFinanced ? (
                   <div className="bg-slate-50 border border-slate-100 text-slate-800 px-5 py-3 rounded-2xl flex flex-col justify-center gap-0.5">
                     <span className="text-[8px] uppercase tracking-widest font-extrabold text-slate-400">Total Pago Único</span>
-                    <span className="text-base font-bold font-mono text-slate-800">${subtotal.toLocaleString("es-AR")}.00 USD</span>
+                    <span className="text-base font-bold font-mono text-slate-800">
+                      {devDiscount > 0 ? (
+                        <span>
+                          <span className="line-through text-slate-400 text-xs mr-2">${subtotal.toLocaleString("es-AR")}.00</span>
+                          ${discountedSubtotal.toLocaleString("es-AR")}.00 USD
+                        </span>
+                      ) : (
+                        `$${subtotal.toLocaleString("es-AR")}.00 USD`
+                      )}
+                    </span>
                     {exchangeRate > 0 && (
                       <span className="text-[9px] text-slate-500 font-mono">
-                        ~${Math.round(subtotal * exchangeRate).toLocaleString("es-AR")} ARS
+                        ~${Math.round(discountedSubtotal * exchangeRate).toLocaleString("es-AR")} ARS
                       </span>
                     )}
                   </div>
@@ -813,19 +893,31 @@ export function InvoiceGenerator({ clients, prefilledClient, prefilledInvoice, o
                         (Cuota: ~${Math.round(installmentValue * exchangeRate).toLocaleString("es-AR")} ARS)
                       </span>
                     )}
-                    <span className="text-[8px] text-slate-500">Total: ${financedTotal.toFixed(2)} USD {interestRate > 0 ? `(${interestRate}% interés)` : '(Sin interés)'}</span>
+                    <span className="text-[8px] text-slate-500">
+                      Total: ${financedTotal.toFixed(2)} USD {interestRate > 0 ? `(${interestRate}% interés)` : '(Sin interés)'}
+                      {devDiscount > 0 && ` (Incluye ${devDiscount}% desc.)`}
+                    </span>
                   </div>
                 )
               )}
 
-              {/* Monthly Abono Box (Only if included) */}
               {includeAbono && (
                 <div className="bg-emerald-500/5 text-emerald-600 px-5 py-3 rounded-2xl border border-emerald-500/10 flex flex-col justify-center gap-0.5">
                   <span className="text-[8px] uppercase tracking-widest font-extrabold text-emerald-700/80">Abono Mensual</span>
-                  <span className="text-base font-bold font-mono text-emerald-600">${abonoPrice.toLocaleString("es-AR")}.00 /mes</span>
+                  <span className="text-base font-bold font-mono text-emerald-600">
+                    {abonoDiscount > 0 ? (
+                      <span>
+                        <span className="line-through text-emerald-400 text-xs mr-2">${abonoPrice.toLocaleString("es-AR")}.00</span>
+                        ${abonoDueToday.toLocaleString("es-AR")}.00
+                      </span>
+                    ) : (
+                      `$${abonoPrice.toLocaleString("es-AR")}.00`
+                    )}
+                    /mes
+                  </span>
                   {exchangeRate > 0 && (
                     <span className="text-[9px] text-emerald-600/80 font-mono">
-                      ~${Math.round(abonoPrice * exchangeRate).toLocaleString("es-AR")} ARS/mes
+                      ~${Math.round(abonoDueToday * exchangeRate).toLocaleString("es-AR")} ARS/mes
                     </span>
                   )}
                 </div>

@@ -44,6 +44,8 @@ const mapInvoiceFromDb = (dbInv: any): SavedInvoice => {
     currentInstallment: Number(details.currentInstallment || 1),
     exchangeRate: Number(details.exchangeRate || 1),
     totalDueToday: Number(dbInv.total),
+    devDiscount: Number(details.devDiscount || 0),
+    abonoDiscount: Number(details.abonoDiscount || 0),
   };
 };
 
@@ -278,6 +280,8 @@ function App() {
         interestRate: invoiceData.interestRate,
         currentInstallment: invoiceData.currentInstallment,
         exchangeRate: invoiceData.exchangeRate,
+        devDiscount: invoiceData.devDiscount || 0,
+        abonoDiscount: invoiceData.abonoDiscount || 0,
       },
     };
 

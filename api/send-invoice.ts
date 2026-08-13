@@ -55,7 +55,7 @@ export default async function handler(req: any, res: any) {
     const taxId = profile?.tax_id || "";
     
     // Construct items list HTML
-    const itemsHtml = invoice.items.map((item: any) => `
+    let itemsHtml = invoice.items.map((item: any) => `
       <tr>
         <td style="padding: 12px 8px; border-bottom: 1px solid #e2e8f0; text-align: left; font-size: 14px; color: #334155;">
           ${item.description}
@@ -66,6 +66,22 @@ export default async function handler(req: any, res: any) {
       </tr>
     `).join("");
 
+    const subtotal = invoice.items.reduce((acc: number, curr: any) => acc + Number(curr.price || 0), 0);
+    const devDiscount = Number(invoice.devDiscount || 0);
+    if (devDiscount > 0) {
+      const devDiscountAmount = subtotal * (devDiscount / 100);
+      itemsHtml += `
+        <tr style="background-color: #fef2f2;">
+          <td style="padding: 12px 8px; border-bottom: 1px solid #e2e8f0; text-align: left; font-size: 13px; color: #dc2626; font-weight: bold;">
+            Descuento Desarrollo (-${devDiscount}%)
+          </td>
+          <td style="padding: 12px 8px; border-bottom: 1px solid #e2e8f0; text-align: right; font-size: 13px; color: #dc2626; font-weight: bold;">
+            -USD $${Number(devDiscountAmount).toLocaleString("es-AR", { minimumFractionDigits: 2 })}
+          </td>
+        </tr>
+      `;
+    }
+
     // Add abono section if included
     let abonoSectionHtml = "";
     if (invoice.includeAbono) {
@@ -73,14 +89,24 @@ export default async function handler(req: any, res: any) {
         .map((item: string) => `<span style="display: inline-block; background-color: #f1f5f9; color: #475569; font-size: 11px; padding: 2px 8px; margin: 2px; border-radius: 4px; font-weight: 500;">${item}</span>`)
         .join(" ");
 
+      const abonoPrice = Number(invoice.abonoPrice || 0);
+      const abonoDiscount = Number(invoice.abonoDiscount || 0);
+      const abonoDiscountAmount = abonoPrice * (abonoDiscount / 100);
+      const finalAbono = abonoPrice - abonoDiscountAmount;
+
+      let abonoDiscountLabel = "";
+      if (abonoDiscount > 0) {
+        abonoDiscountLabel = `<span style="color: #dc2626; font-size: 12px; margin-left: 6px; font-weight: bold;">(-${abonoDiscount}% desc.)</span>`;
+      }
+
       abonoSectionHtml = `
         <tr style="background-color: #f8fafc;">
           <td style="padding: 12px 8px; border-bottom: 1px solid #e2e8f0;">
-            <div style="font-weight: 600; font-size: 14px; color: #0f172a;">Abono Mensual de Mantenimiento</div>
+            <div style="font-weight: 600; font-size: 14px; color: #0f172a;">Abono Mensual de Mantenimiento${abonoDiscountLabel}</div>
             <div style="margin-top: 4px;">${abonoItemsHtml}</div>
           </td>
           <td style="padding: 12px 8px; border-bottom: 1px solid #e2e8f0; text-align: right; font-size: 14px; color: #0f172a; font-weight: 600; vertical-align: top;">
-            USD $${Number(invoice.abonoPrice).toLocaleString("es-AR", { minimumFractionDigits: 2 })}
+            USD $${Number(finalAbono).toLocaleString("es-AR", { minimumFractionDigits: 2 })}
           </td>
         </tr>
       `;

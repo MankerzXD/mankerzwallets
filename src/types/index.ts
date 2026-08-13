@@ -34,4 +34,6 @@ export interface SavedInvoice {
   currentInstallment: number;
   exchangeRate: number;
   totalDueToday: number;
+  devDiscount: number;
+  abonoDiscount: number;
 }
